@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EasyReader · Read, study and teach</title>
+<link rel="icon" href="192.png"><link rel="manifest" href="app.webmanifest"><meta name="theme-color" content="#205749">
+<style>
+*{box-sizing:border-box}body{background:#faf8f1;color:#233e34;font:17px/1.6 system-ui;margin:auto;width:min(1120px,90%)}header,footer{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ccd3c8;padding:20px 0}strong{display:flex;align-items:center;gap:10px;font: bold 26px Georgia}a{color:#205749;text-underline-offset:4px}main{display:grid;grid-template-columns:4fr 5fr;gap:5%;align-items:center;margin:7vw 0}h1,h2{font:normal clamp(44px,5.2vw,76px)/1.04 Georgia;letter-spacing:-.045em;margin:20px 0}h2{font-size:36px}small{font-size:12px;letter-spacing:.15em;font-weight:bold;color:#986039}.cover{width:100%;box-shadow:0 20px 60px #23483426;border:1px solid #d8d6c8;border-radius:12px}button,.btn{display:inline-block;background:#205749;border:1px solid #205749;border-radius:9px;color:white;padding:12px 18px;font:600 15px system-ui;text-decoration:none;cursor:pointer;margin:4px 4px 4px 0}button[hidden]{display:none}.outline{background:none;color:#205749}section{padding:28px 0;border-top:1px solid #ccd3c8}details{padding:15px 0;border-bottom:1px solid #dedfd6}summary{cursor:pointer;font-weight:600}footer{font-size:14px;padding-bottom:40px}#status{font-size:14px}@media(max-width:800px){main{display:block}.cover{margin-top:22px}}
+</style>
+<header><strong><img src="192.png" width="40" alt="">EasyReader</strong><a href="#install">Install &amp; download</a></header>
+<main><div><small>EPUB &amp; PDF READER</small><h1>From quiet reading to the classroom.</h1><p>Look up words as you read, revisit saved passages and write on PDFs while you teach. No account needed.</p>
+<a class="btn" href="reader.html">Open reader ↗</a> <a class="btn outline" href="EasyReader.zip" download>Download ZIP</a><p id="status" role="status"></p></div>
+<img class="cover" src="spread.png" alt="The Quiet Shore open in EasyReader’s two-page reading mode"></main>
+<section id="install"><small>VERSION 1.0.0</small><h2>Take EasyReader offline</h2>
+<button id="installApp" hidden>Install EasyReader</button>
+<details open><summary>Install from your browser</summary><p>On a secure website, open this page in Chrome or Edge. Choose Install EasyReader when available, or use the browser’s Install app menu. On iPhone or iPad, open the reader in Safari and choose Share → Add to Home Screen. Wait for offline access before disconnecting.</p></details>
+<details open><summary>Ubuntu, Debian and Linux Mint</summary><p><a href="easyreader_1.0.0_all.deb" download>Download the Linux installer (.deb)</a>. Open it with your software installer, then launch EasyReader from Applications. This unsigned package opens a local file in your default web browser. Install only from a trusted source.</p></details>
+<details><summary>Windows, macOS and other Linux systems</summary><p><a href="EasyReader.zip" download>Download EasyReader.zip</a>, extract it and open EasyReader.html in a modern browser. Keep the file in the same location to help preserve browser data.</p></details></section>
+<section><h2>Your books stay on your device</h2><p>EasyReader opens local files. Notes and bookmarks are stored in your browser and can be lost if you clear site data. They do not sync between devices or between web and downloaded copies. Export important work before changing browsers or uninstalling.</p></section>
+<footer><a href="notices.txt">Software credits</a><a href="SHA256SUMS.txt">Download checksums</a></footer>
+<script>
+const install=document.querySelector('#installApp'),msg=document.querySelector('#status')
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install.hidden=false;install.onclick=async()=>{install.hidden=true;await e.prompt()}})
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>msg.textContent='Reader ready for offline use.').catch(()=>msg.textContent='For offline use, download the ZIP.')
+</script></html>

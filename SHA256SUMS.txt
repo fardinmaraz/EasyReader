@@ -1,0 +1,2 @@
+809d73ee3273cadb9f3fc8a57ba53c3eabef18beb439b3f674791e62fcc52d74  easyreader_1.0.0_all.deb
+417fda2edae3aeb31f595a5ab92f94f80c6bb33d401e2d6b4c3e7016d975b636  EasyReader.zip
