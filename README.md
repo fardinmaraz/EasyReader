@@ -2,7 +2,7 @@
 
 Read EPUBs and PDFs, keep a vocabulary notebook, create fillable worksheets and annotate PDFs in class.
 
-[Open the website](https://fardinmaraz.github.io/easyreader/) · [Download ZIP](https://github.com/fardinmaraz/easyreader/raw/main/EasyReader.zip) · [Debian or Ubuntu installer](https://github.com/fardinmaraz/easyreader/raw/main/easyreader_1.0.0_all.deb)
+[Open the website](https://fardinmaraz.github.io/EasyReader/) · [Download ZIP](https://github.com/fardinmaraz/EasyReader/raw/main/EasyReader.zip) · [Debian or Ubuntu installer](https://github.com/fardinmaraz/EasyReader/raw/main/easyreader_1.0.0_all.deb)
 
 ![EasyReader in two-page mode](spread.png)
 
