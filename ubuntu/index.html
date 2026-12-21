@@ -1,13 +1,13 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>fredom for Ubuntu</title>
 <style>body{background:#faf8f1;color:#193c33;margin:9vh auto;padding:0 6%;max-width:620px;font:17px/1.6 system-ui}h1{font:46px Georgia;margin:0 0 15px}button,a{font:600 17px system-ui;background:#205749;color:white;border:0;padding:16px 20px;border-radius:12px;cursor:pointer;display:inline-block;text-decoration:none}button:disabled{opacity:.7}progress{display:block;width:100%;accent-color:#205749;margin:20px 0 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#e8eee7;padding:16px;border-radius:10px;font-size:15px}small{color:#486157}[hidden]{display:none}</style>
 <h1>fredom for Ubuntu</h1>
-<p>Standalone EPUB and PDF reader · 1.2.0<br>64-bit Intel or AMD computers · 127 MB</p>
-<button id="start">Download for Ubuntu</button><a hidden id="save" download="fredom_1.2.0_amd64.deb">Save installer again</a>
-<progress id="bar" hidden max="132514342"></progress><p id="status" role="status">Keep this page open until the file is ready.</p>
-<p>Faster pen selection and erasing, plus PDF page caching. Save As starts in the book’s folder. Save a PDF or EPUB copy, or choose Full backup for your private reading data.</p><h2>Install or update</h2>
+<p>Standalone EPUB and PDF reader · 1.3.0<br>64-bit Intel or AMD computers · 127 MB</p>
+<button id="start">Download for Ubuntu</button><a hidden id="save" download="fredom_1.3.0_amd64.deb">Save installer again</a>
+<progress id="bar" hidden max="132517614"></progress><p id="status" role="status">Keep this page open until the file is ready.</p>
+<p>New in PDF Studio · Choose Edit content on a page to change supported English text or replace images. Preview the result before applying.</p><h2>Install or update</h2>
 <p>After the download finishes, press Ctrl + Alt + T and paste these commands if you saved the file in Downloads.</p>
 <pre>cd ~/Downloads
-sudo apt install ./fredom_1.2.0_amd64.deb</pre>
+sudo apt install ./fredom_1.3.0_amd64.deb</pre>
 <p>Then search for <b>fredom</b> in Applications.</p>
 <small>This is an unsigned desktop build. Only install software you trust. The download is checked against the original SHA-256 checksum before saving.</small>
 <script>
@@ -21,7 +21,7 @@ btn.onclick=async()=>{
  for(let attempt=0;attempt<3;attempt++){
  let offset=start
  try{
- const r=await fetch('part'+i+'.bin?v=120',{cache:attempt?'reload':'default'})
+ const r=await fetch('part'+i+'.bin?v=130',{cache:attempt?'reload':'default'})
  if(!r.ok)throw Error(r.status)
  const stream=r.body.getReader()
  while(true){
@@ -37,7 +37,7 @@ btn.onclick=async()=>{
  }
  msg.textContent='Checking installer…'
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
- if(hash!=='38008ebaefac3c4d90cd6b064fe93ece2e5a26fe632be46573e3734e9f9caa82')throw Error('File check failed')
+ if(hash!=='217fdf532de75a54ae4bcbcec574c814082f98bac392f88cc9b5d56629735932')throw Error('File check failed')
  link.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));link.hidden=false;btn.hidden=true;link.click()
  msg.textContent='Installer verified. Check your browser downloads with Ctrl + J. If nothing appeared, click Save installer again.'
  }catch(e){msg.textContent='Could not finish the download. '+e.message+'. Please try again.';btn.disabled=false}
