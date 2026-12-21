@@ -1,13 +1,13 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>fredom for Ubuntu</title>
 <style>body{background:#faf8f1;color:#193c33;margin:9vh auto;padding:0 6%;max-width:620px;font:17px/1.6 system-ui}h1{font:46px Georgia;margin:0 0 15px}button,a{font:600 17px system-ui;background:#205749;color:white;border:0;padding:16px 20px;border-radius:12px;cursor:pointer;display:inline-block;text-decoration:none}button:disabled{opacity:.7}progress{display:block;width:100%;accent-color:#205749;margin:20px 0 0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#e8eee7;padding:16px;border-radius:10px;font-size:15px}small{color:#486157}[hidden]{display:none}</style>
 <h1>fredom for Ubuntu</h1>
-<p>Standalone EPUB and PDF reader · 1.4.0<br>64-bit Intel or AMD computers · 127 MB</p>
-<button id="start">Download for Ubuntu</button><a hidden id="save" download="fredom_1.4.0_amd64.deb">Save installer again</a>
-<progress id="bar" hidden max="132520528"></progress><p id="status" role="status">Keep this page open until the file is ready.</p>
-<p>New in PDF Studio · Recognize printed English and Bengali on scanned pages. Apply the text and save a PDF, then press Ctrl + F in the reader to search. Ubuntu installs Tesseract and both language packs with the command below. Keep your internet connection on during installation. OCR works offline afterward.</p><h2>Install or update</h2>
+<p>Standalone EPUB and PDF reader · 1.5.0<br>64-bit Intel or AMD computers · 127 MB</p>
+<button id="start">Download for Ubuntu</button><a hidden id="save" download="fredom_1.5.0_amd64.deb">Save installer again</a>
+<progress id="bar" hidden max="132551402"></progress><p id="status" role="status">Keep this page open until the file is ready.</p>
+<p>New in PDF Studio · Choose Export to Office for Word, Excel or PowerPoint. Run Recognize text on scanned pages first for editable output. You can also make image slides directly. Ubuntu installs Tesseract and both language packs with the command below. Keep your internet connection on during installation. OCR works offline afterward.</p><h2>Install or update</h2>
 <p>After the download finishes, press Ctrl + Alt + T and paste these commands if you saved the file in Downloads.</p>
 <pre>cd ~/Downloads
-sudo apt install ./fredom_1.4.0_amd64.deb</pre>
+sudo apt install ./fredom_1.5.0_amd64.deb</pre>
 <p>Then search for <b>fredom</b> in Applications.</p>
 <small>This is an unsigned desktop build. Only install software you trust. The download is checked against the original SHA-256 checksum before saving.</small>
 <script>
@@ -21,7 +21,7 @@ btn.onclick=async()=>{
  for(let attempt=0;attempt<3;attempt++){
  let offset=start
  try{
- const r=await fetch('part'+i+'.bin?v=140',{cache:attempt?'reload':'default'})
+ const r=await fetch('part'+i+'.bin?v=150',{cache:attempt?'reload':'default'})
  if(!r.ok)throw Error(r.status)
  const stream=r.body.getReader()
  while(true){
@@ -37,7 +37,7 @@ btn.onclick=async()=>{
  }
  msg.textContent='Checking installer…'
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
- if(hash!=='c8a797860f779643ab140469ecd99ac3a8bb1adb00ab322660e3a61bcc17bcf4')throw Error('File check failed')
+ if(hash!=='b1d144017391a26bb90b849eaa3a72e728fae641389e75c984285ba18b724b2c')throw Error('File check failed')
  link.href=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));link.hidden=false;btn.hidden=true;link.click()
  msg.textContent='Installer verified. Check your browser downloads with Ctrl + J. If nothing appeared, click Save installer again.'
  }catch(e){msg.textContent='Could not finish the download. '+e.message+'. Please try again.';btn.disabled=false}
