@@ -1,0 +1,30 @@
+name: Publish verified classroom preview
+on:
+  push:
+    branches: [classroom-tools-1.6]
+    paths: ['.github/workflows/classroom-release.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'fardinmaraz/EasyReader' && github.ref == 'refs/heads/classroom-tools-1.6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check and publish the tested Ubuntu package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: fardinmaraz/EasyReader
+        run: |
+          set -euo pipefail
+          gh run download 50987745716 -n fredom-classroom-ubuntu
+          file=fredom_1.6.0_amd64.deb
+          hash=9950be2fb4129152c03e31487e3dd60eafa959b537d5475dd4e7656ae9931369
+          echo "$hash  $file" | sha256sum -c -
+          test "$(dpkg-deb -f "$file" Version)" = 1.6.0
+          dpkg-deb -c "$file" | grep 'chrome-sandbox'
+          gh release create v1.6.0-classroom "$file" --target 7487a84db7152b964494e25bd2c1348477bef45e --prerelease --latest=false --title 'fredom 1.6.0 · Classroom preview for Ubuntu' --notes "Unsigned Ubuntu amd64 package. In Teach, press P to open Present. Choose Spotlight, Curtain, Magnify or Stamp. Drag the curtain to reveal answers. Press Esc to dismiss the tools. Stamps use the drawing history and save with PDF marks. Install from the download directory with sudo apt install ./$file. SHA-256 $hash"
+          curl -fsSL --retry 4 --retry-all-errors https://github.com/fardinmaraz/EasyReader/releases/download/v1.6.0-classroom/$file -o published.deb
+          echo "$hash  published.deb" | sha256sum -c -
