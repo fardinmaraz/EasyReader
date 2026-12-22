@@ -1,0 +1,30 @@
+name: Publish verified smart ink preview
+on:
+  push:
+    branches: [smart-ink-1.7]
+    paths: ['.github/workflows/smart-release.yml']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'fardinmaraz/EasyReader' && github.ref == 'refs/heads/smart-ink-1.7'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check and publish the tested Ubuntu package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: fardinmaraz/EasyReader
+        run: |
+          set -euo pipefail
+          gh run download 50989771292 -n fredom-smart-ubuntu
+          file=fredom_1.7.0_amd64.deb
+          hash=76d1058a35d69f1da935006340c8b00a48c26f47463a99b17aa5c2db9fb87e3a
+          echo "$hash  $file" | sha256sum -c -
+          test "$(dpkg-deb -f "$file" Version)" = 1.7.0
+          dpkg-deb -c "$file" | grep 'chrome-sandbox'
+          gh release create v1.7.0-smart-ink "$file" --target 2000fb524ea4dc263981766224f10712635aebd5 --prerelease --latest=false --title 'fredom 1.7.0 · Smart ink preview for Ubuntu' --notes "Unsigned Ubuntu amd64 package. Teach mode now offers optional shape correction in Pen settings. Select one handwritten line and choose Ink to text. Check the result before replacing your strokes. English and Bengali use local Tesseract OCR for clear print. Block capitals and numbers use a separate stroke matcher. Cursive is unreliable. Undo restores the original ink. Install from the download directory with sudo apt install ./$file. SHA-256 $hash"
+          curl -fsSL --retry 4 --retry-all-errors https://github.com/fardinmaraz/EasyReader/releases/download/v1.7.0-smart-ink/$file -o published.deb
+          echo "$hash  published.deb" | sha256sum -c -
