@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     t.on('pageerror',lambda e:errors.append(str(e)))
     t.set_default_timeout(15000)
     t.wait_for_selector('#teach')
-    t.wait_for_function("typeof PDFLib!=='undefined'")
+    t.wait_for_load_state("domcontentloaded")
     data=t.evaluate("""async()=>{
       const d=await PDFLib.PDFDocument.create()
       d.addPage([800,500])
@@ -58,8 +58,14 @@ with sync_playwright() as pw:
         t.click('#lessonTools [title="Select"]')
         t.keyboard.press('Control+a')
         t.click('#inkConvert')
-        t.wait_for_function("!document.querySelector('#inkMessage').textContent.includes('Reading handwriting')")
+        for attempt in range(100):
+            if 'Reading handwriting' not in t.inner_text('#inkMessage'):break
+            t.wait_for_timeout(100)
+        assert 'Reading handwriting' not in t.inner_text('#inkMessage')
+        print('Ink dialog errors',errors)
         print('English engine', t.input_value('#inkResult'))
+        t.select_option('#inkLang','digits')
+        assert t.input_value('#inkResult').endswith('1'), t.input_value('#inkResult')
         t.select_option('#inkLang','caps')
         assert t.input_value('#inkResult')=='HI', t.input_value('#inkResult')
         t.fill('#inkResult','Hi class')
