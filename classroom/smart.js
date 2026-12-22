@@ -125,6 +125,10 @@ function completeStroke(line){
    }
   }catch{}finally{doc?.destroy()}
   if(job!==token||!modal.open)return
+  if(language==='eng'&&!/[a-z0-9]/i.test(result)){
+   const alternate=readBlocks(original,false)
+   if(alternate&&!alternate.includes('?'))result=alternate
+  }
   input.value=result
   apply.disabled=!result
   message.textContent=result?'Check the suggested text. You can correct it below.':'No clear match. Try another mode or type the text below.'
