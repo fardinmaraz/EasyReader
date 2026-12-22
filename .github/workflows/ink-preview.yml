@@ -1,0 +1,32 @@
+name: Smart ink preview
+on:
+  push:
+    branches: [smart-ink-1.7]
+    paths: ['classroom/build.py', 'classroom/smart.js', 'classroom/inktest.py', '.github/workflows/ink-preview.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 classroom/build.py
+      - run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 classroom/test.py
+      - name: Test smart ink on Ubuntu
+        run: |
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-ben libgtk-3-0t64 libsecret-1-0
+          pkg/opt/fredom/fredom --no-sandbox --ozone-platform=headless --disable-gpu --remote-debugging-port=9256 > /tmp/lesson.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          python3 -u classroom/inktest.py || { tail /tmp/lesson.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fredom-smart-ubuntu
+          path: fredom_1.7.0_amd64.deb
+          retention-days: 14
