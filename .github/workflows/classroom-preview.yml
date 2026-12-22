@@ -1,0 +1,25 @@
+name: Classroom preview
+on:
+  push:
+    branches: [classroom-tools-1.6]
+    paths: ['classroom/build.py']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 classroom/build.py
+      - run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+          python3 classroom/test.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fredom-classroom-ubuntu
+          path: fredom_1.6.0_amd64.deb
+          retention-days: 14
