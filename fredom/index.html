@@ -135,7 +135,7 @@ article.pdfPage{width:max-content;max-width:none;margin:12px auto;padding:0}
 @media(max-width:850px){#pdfControls{margin:auto}body.pdf header b{display:none}}
 @media(max-width:550px){body.pdf #focus{display:none}#pdfControls button{font-size:12px;padding:5px}}
 </style>
-<div id="barWrap"><nav id="tabs" aria-label="Open books"></nav><button id="saveSession" title="Save As · Ctrl+S">Save</button><button id="teach" title="Teach with a PDF">Teach</button><button id="launchStudio">PDF Studio</button></div>
+<div id="barWrap"><nav id="tabs" aria-label="Open books"></nav><button id="saveSession" title="Save As · Ctrl+S">Save</button><button id="launchBoard" title="Open the independent whiteboard">Whiteboard</button><button id="teach" title="Teach with a PDF">Teach</button><button id="launchStudio">PDF Studio</button></div>
 
 <nav id="readDock" aria-label="Full screen reading"><button id="fullBack" aria-label="Previous page">←</button><button id="fullCount" title="Go to page"></button><button id="fullNext" aria-label="Next page">→</button><button id="fullMinus" aria-label="Zoom out">−</button><button id="fullFit" title="Reset zoom">Fit</button><button id="fullPlus" aria-label="Zoom in">+</button></nav><button id="exit" title="Exit full screen (Esc)" aria-label="Exit full screen (Esc)"><svg viewBox="0 0 24 24"><path d="M4 4L20 20M20 4L4 20"/></svg></button>
 <style>
@@ -952,7 +952,7 @@ window.addEventListener('resize',()=>{
  resizePDF=setTimeout(()=>{if(book?.pdf&&!book.zoom)show(index,positionY())},200)
 })
 const leaveBox=$('#leaveBox'),desktopIO=window.fredomDesktop
-let studioBackup=async()=>null,studioHasPages=()=>false,allInk=()=>new Map(),clearInk=()=>{}
+let boardBackup=()=>[],restoreBoards=()=>{},studioBackup=async()=>null,studioHasPages=()=>false,allInk=()=>new Map(),clearInk=()=>{}
 function inBook(k,b){
  return [b.key,'places:'+b.key,'chapterNames:'+b.key,'bookmarks:'+b.key].includes(k)||k.startsWith('marks:'+b.key+'|')||k.startsWith('class:'+b.id+':')
 }
@@ -970,6 +970,7 @@ async function snapshot(books,full){
   z.file('books/'+i,bytes)
   list.push({name:b.original.name,demo:!!b.demo,state,note:notes.find(n=>n.id===b.id)})
  }
+ if(full)z.file('whiteboards.json',JSON.stringify(boardBackup()))
  const studioFile=full?await studioBackup():null
  if(studioFile)z.file('Studio.fredom',studioFile)
  z.file('reading.json',JSON.stringify({version:1,list,active:Math.max(0,books.indexOf(book))}))
@@ -1005,6 +1006,7 @@ async function restoreSession(file){
   }
   clearInk(b);b.position=read(b.key)||[0,0,0];main.onscroll=null;await activate(b)
  }
+ if(z.file('whiteboards.json'))restoreBoards(JSON.parse(await z.file('whiteboards.json').async('string')))
  if(restored[data.active])await activate(restored[data.active])
  if(z.file('Studio.fredom')){
  const dt=new DataTransfer()
@@ -1101,7 +1103,7 @@ function askLeave(b,done,manual=false){
  $('#leaveHeading').textContent=manual?'Save As':b?'Close this tab?':'Quit fredom?'
  function describe(){
  const type=format.value
- const info=type==='zip'?'Includes original files, reading data, notebook, teaching notes and applied Studio edits. Restore with Open books.':type==='studio'?'All Studio pages with applied edits. Save a project separately to edit the layout later.':type==='pdf'?'Highlights and teaching marks become part of the page.':'Highlights are included as colored text backgrounds.'
+ const info=type==='zip'?'Includes original files, reading data, notebook, teaching notes, all whiteboards and applied Studio edits. Restore with Open books.':type==='studio'?'All Studio pages with applied edits. Save a project separately to edit the layout later.':type==='pdf'?'Highlights and teaching marks become part of the page.':'Highlights are included as colored text backgrounds.'
  $('#leaveText').textContent=type==='zip'?group.length+' book(s)':type==='studio'?'PDF Studio':current.original.name
  $('#leaveInfo').textContent=info+' '+(type!=='zip'?'Choose Full backup for private notes, bookmarks and editable work. ':'')+(!manual&&!b&&type!=='zip'&&(group.length>1||hasStudio)?'Only the selected document will be exported before quitting. ':'')+(manual?'':'Don’t Save keeps local autosaves.')
  status.textContent=''
@@ -1765,6 +1767,7 @@ menu.onchange=()=>show(menu.selectedIndex)
 $('#prev').onclick=()=>show(index-1)
 $('#next').onclick=()=>show(index+1)
 window.onkeydown=e=>{
+ if($('#classroom').open&&$('#classroom').classList.contains('boardMode')&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('#shareLesson').click();return}
  if(leaveBox.open){if(e.ctrlKey||e.metaKey)e.preventDefault();return}
  if(desktopIO&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='q'){e.preventDefault();askLeave(null,()=>desktopIO.quit());return}
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('#saveSession').click();return}
@@ -3170,6 +3173,13 @@ draw();options()
 #classroom #lessonTools .swatch{width:26px;height:26px;border-radius:50%;padding:0;margin:0 2px;background:var(--paint);border:1px solid #ffffff40}
 #classroom .swatch[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
 #classroom #lessonColor{padding:1px;width:30px;height:30px;cursor:pointer}
+#launchBoard{color:var(--green);font-weight:600;font-size:13px;white-space:nowrap;padding:7px}
+#classroom.boardMode #boardWrap{align-items:flex-start;overflow-anchor:none}
+#classroom.boardMode #stage{overflow-y:scroll;overflow-anchor:none;overscroll-behavior:none}
+#classroom.boardMode #board{position:sticky;top:0;box-shadow:none;overflow:hidden}
+#classroom:not(.boardMode) .boardOnly{display:none}
+#classroom.boardMode #lessonFooter{justify-content:safe center}
+@media(max-width:650px){#barWrap{flex-wrap:wrap}#barWrap #tabs{flex-basis:100%}#launchBoard{margin-left:auto}}
 #stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;position:relative}
 #boardWrap{display:flex;min-width:100%;width:max-content;min-height:100%;align-items:center;justify-content:center}
 #board{position:relative;flex:none;box-shadow:0 4px 28px #0005;background:white}
@@ -3207,7 +3217,7 @@ draw();options()
 <button id="placeHint" hidden>Tap to place · Cancel</button><div id="textActions" hidden><button id="editTable" hidden>Edit table</button><button id="editWords">Edit</button><input type="color" id="editTint" aria-label="Selected text color"><select id="editSize" aria-label="Selected text size"><option>16</option><option>24</option><option>36</option><option>48</option></select><button id="copyInk">Copy</button><button id="cutInk">Cut</button><button id="deleteWords">Delete</button><button id="doneWords">Done</button></div>
 <input id="typeLesson" hidden placeholder="Type and press Enter" maxlength="300">
 <div id="lessonFooter" class="rail"><button id="lessonPrev" aria-label="Previous page">←</button><input type="number" id="lessonNumber" min="1" aria-label="Page"><span id="lessonTotal"></span><button id="lessonNext" aria-label="Next page">→</button>
-<button id="fitLesson">Fit width</button><button id="minusLesson" aria-label="Zoom out">−</button><button id="plusLesson" aria-label="Zoom in">+</button>
+<button class="boardOnly" id="newBoard">+ Page</button><button class="boardOnly" id="boardTop">↑ Top</button><button id="fitLesson">Fit width</button><button id="minusLesson" aria-label="Zoom out">−</button><button id="plusLesson" aria-label="Zoom in">+</button>
 <div class="sep"></div><button id="pasteInk" disabled>Paste</button><button id="undoLesson">Undo</button><button id="redoLesson">Redo</button><button id="clearLesson">Clear page</button><span id="lessonStatus" role="status"></span></div></dialog>
 <input hidden id="lessonFile" type="file" accept="application/pdf,.pdf">
 <style>
@@ -3432,15 +3442,18 @@ function paintBoard(){
  gap.disabled=ruling.value==='plain'
  $('#gapValue').textContent=gap.disabled?'Off':gap.value
  if(!white||!ready)return
- const ctx=base.getContext('2d')
+ drawPaper(base,pageW,pageH,offsetY)
+}
+function drawPaper(canvas,pageW,pageH,top){
+ const ctx=canvas.getContext('2d')
  ctx.save()
- ctx.scale(base.width/pageW,base.height/pageH)
+ ctx.scale(canvas.width/pageW,canvas.height/pageH)
  ctx.fillStyle=bg.value;ctx.fillRect(0,0,pageW,pageH)
  const [r,g,b]=bg.value.slice(1).match(/../g).map(v=>parseInt(v,16))
  ctx.strokeStyle=r*.299+g*.587+b*.114>145?'rgba(45,91,156,.34)':'rgba(255,255,255,.32)'
  ctx.lineWidth=1.25;ctx.beginPath()
  const step=+gap.value||36
- if(['horizontal','grid'].includes(ruling.value))for(let y=step;y<pageH;y+=step){ctx.moveTo(0,y);ctx.lineTo(pageW,y)}
+ if(['horizontal','grid'].includes(ruling.value))for(let y=(step-top%step)%step;y<pageH;y+=step){ctx.moveTo(0,y);ctx.lineTo(pageW,y)}
  if(['vertical','grid'].includes(ruling.value))for(let x=step;x<pageW;x+=step){ctx.moveTo(x,0);ctx.lineTo(x,pageH)}
  ctx.stroke();ctx.restore()
 }
@@ -3482,7 +3495,125 @@ function pick(name){
  font.hidden=name!=='Text'
  ink.style.cursor=name==='Select'?'default':name==='Move'?'grab':name==='Text'?'text':name==='Laser'?'none':'crosshair'
 }
-function key(i=num,isWhite=white){return 'class:'+source.id+':'+(isWhite?'white:':'page:')+i}
+// A board has its own page list. Its pen coordinates stay in document units.
+// Only the visible strip is rasterized, regardless of the distance scrolled.
+const notebook=read('freeBoards-v1')||{keys:[],current:0}
+function collectBoards(){
+ const known=new Set(notebook.keys)
+ let entries=[]
+ try{entries=Object.keys(localStorage)}catch{}
+ for(const k of entries.filter(k=>/^folio:class:.*:white:\d+$/.test(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))){
+  const id=k.slice(6)
+  if(!known.has(id)&&read(id)?.length)notebook.keys.push(id)
+ }
+ if(!notebook.keys.length)notebook.keys.push('freeInk:0')
+ save('freeBoards-v1',notebook)
+}
+collectBoards()
+let boardNo=notebook.current||0,offsetY=0,originY=0,boardScale=1
+let pdfView=null,boardZoom=1,saveOffsetTimer
+const navIndex=()=>white?boardNo:num
+const navLength=()=>white?notebook.keys.length:source.pdf.numPages
+function key(i=navIndex(),isWhite=white){return isWhite?notebook.keys[i]:'class:'+source.id+':page:'+i}
+const wrap=$('#boardWrap')
+boardBackup=()=>notebook.keys.map(id=>({items:state(id).items,extent:read('extent:'+id),view:read('boardView:'+id)}))
+restoreBoards=boards=>{
+ if(!Array.isArray(boards))throw Error('Invalid whiteboard backup.')
+ collectBoards()
+ const seen=new Set(notebook.keys.map(id=>JSON.stringify(state(id).items)))
+ let empty=notebook.keys.length===1&&notebook.keys[0]==='freeInk:0'&&!state('freeInk:0').items.length
+ for(const data of boards){
+  if(!Array.isArray(data?.items)||!data.items.length)continue
+  const raw=JSON.stringify(data.items)
+  if(seen.has(raw))continue
+  if(!data.items.every(a=>Array.isArray(a.points)&&a.points.length&&a.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))))throw Error('Invalid whiteboard coordinates.')
+  const id=empty?'freeInk:0':'freeInk:'+notebook.keys.length
+  localStorage.setItem('folio:'+id,raw)
+  if(!empty)notebook.keys.push(id)
+  empty=false;memory.delete(id);seen.add(raw)
+  save('freeBoards-v1',notebook)
+  for(const [name,pair] of [['extent:',data.extent],['boardView:',data.view]]){
+   if(Array.isArray(pair)&&pair.length===2&&pair.every(n=>Number.isFinite(n)&&n>=0))save(name+id,pair)
+  }
+ }
+}
+function rememberBoard(){
+ clearTimeout(saveOffsetTimer)
+ if(!white)return
+ notebook.current=boardNo
+ save('freeBoards-v1',notebook)
+ save('boardView:'+key(),[offsetY,stage.scrollLeft])
+}
+function growRail(){
+ const h=stage.clientHeight
+ if(stage.scrollHeight-stage.scrollTop<2*h+40)
+  wrap.style.height=Math.ceil(stage.scrollTop+h*5+100)+'px'
+}
+function positionBoard(y,left){
+ originY=Math.max(0,y-500000/boardScale)
+ const local=(y-originY)*boardScale
+ wrap.style.height=Math.ceil(local+stage.clientHeight*5+100)+'px'
+ stage.scrollTo(left,local)
+ offsetY=originY+stage.scrollTop/boardScale
+}
+function scrollBoard(){
+ if(!white||!ready||!room.open)return
+ const y=Math.max(0,originY+stage.scrollTop/boardScale)
+ growRail()
+ if(Math.abs(offsetY-y)<.001)return
+ if(active&&active.tool!=='Move'){stage.scrollTop=(offsetY-originY)*boardScale;return}
+ finishCell();finishText();selectText(null)
+ offsetY=y
+ if(!active&&(stage.scrollTop>1000000||originY>0&&stage.scrollTop<50000))positionBoard(y,stage.scrollLeft)
+ paintBoard();repaint()
+ clearTimeout(saveOffsetTimer);saveOffsetTimer=setTimeout(rememberBoard,200)
+}
+stage.addEventListener('scroll',scrollBoard)
+function viewBoard(){
+ const extent=read('extent:'+key())
+ pageW=Math.max(1200,extent?.[0]||0)
+ const top=offsetY,left=stage.scrollLeft
+ wrap.style.height=(stage.clientHeight*5+100)+'px'
+ boardScale=Math.max(.05,stage.clientWidth/pageW*zoom)
+ board.style.width=pageW*boardScale+'px'
+ const height=Math.max(1,stage.clientHeight)
+ board.style.height=height+'px'
+ pageH=height/boardScale
+ const density=Math.min(Math.max(1.25,devicePixelRatio)*boardScale,Math.sqrt(8500000/(pageW*pageH)))
+ base.width=ink.width=Math.ceil(pageW*density)
+ base.height=ink.height=Math.ceil(pageH*density)
+ positionBoard(top,left)
+ ready=true;paintBoard();repaint()
+ status.textContent='Scroll for more space'
+}
+function openBoard(n){
+ finishCell();finishText()
+ if(white){rememberBoard();boardZoom=zoom}
+ else pdfView={zoom,wide,x:stage.scrollLeft,y:stage.scrollTop}
+ if(n===notebook.keys.length)notebook.keys.push('freeInk:'+n)
+ boardNo=n;notebook.current=n;save('freeBoards-v1',notebook)
+ white=true;wide=false;zoom=boardZoom
+ const [y,x]=read('boardView:'+key())||[0,0]
+ offsetY=y
+ display()
+ stage.scrollLeft=x
+}
+function returnToPDF(){
+ finishCell();finishText();rememberBoard()
+ if(!source){room.close();return}
+ boardZoom=zoom
+ white=false;offsetY=originY=0
+ const view=pdfView||{zoom:1,wide:false,x:0,y:0}
+ zoom=view.zoom;wide=view.wide
+ display().then(()=>{if(!white&&ready)stage.scrollTo(view.x,view.y)})
+}
+$('#boardTop').onclick=()=>{positionBoard(0,0);paintBoard();repaint();selectText(null);rememberBoard()}
+$('#newBoard').onclick=()=>openBoard(notebook.keys.length)
+$('#launchBoard').onclick=()=>{
+ prefs.hidden=true;action.hidden=true;getSelection().removeAllRanges()
+ source=book?.pdf?book:null;num=index;white=false;zoom=1;wide=false
+ room.showModal();pick('Pen');openBoard(boardNo)
+}
 function state(k=key()){
  if(!memory.has(k))memory.set(k,{items:read(k)||[],undo:[],redo:[]})
  return memory.get(k)
@@ -3495,7 +3626,7 @@ function storeInk(added){
  catch{status.textContent='Storage full · Save PDF now'}
  if(added){
   const ctx=ink.getContext('2d')
-  ctx.setTransform(ink.width/pageW,0,0,ink.height/pageH,0,0)
+  ctx.setTransform(ink.width/pageW,0,0,ink.height/pageH,0,0);ctx.translate(0,-offsetY)
   paint(ctx,added)
   updateHistory(s)
  }else repaint()
@@ -3552,9 +3683,9 @@ function storeInk(added){
   Object.assign(fx.style,{left:s.left-r.left+'px',top:s.top-r.top+'px',width:s.width+'px',height:s.height+'px'})
   panel.style.bottom=topEdge?'auto':Math.max(6,r.bottom-s.bottom+8)+'px'
   panel.style.top=topEdge?Math.max(6,s.top-r.top+8)+'px':'auto'
-  one('#presentPage').textContent=(num+1)+' / '+source.pdf.numPages
-  one('#presentPrev').disabled=num===0
-  one('#presentNext').disabled=num>=source.pdf.numPages-1
+  one('#presentPage').textContent=(white?'Board ':'')+(navIndex()+1)+' / '+navLength()
+  one('#presentPrev').disabled=navIndex()===0
+  one('#presentNext').disabled=!white&&num>=navLength()-1
   refresh()
  }
  function refresh(){if(!frame)frame=requestAnimationFrame(drawAid)}
@@ -3616,10 +3747,10 @@ function storeInk(added){
   x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))
   if(mode==='stamp'){
    const [px,py]=point(e),size=config.stamp[4],text=mark.selectedOptions[0].textContent
-   if(px<0||py<0||px>pageW||py>pageH)return
+   if(px<0||py<0||px>pageW||py>offsetY+pageH)return
    const ctx=ink.getContext('2d')
    ctx.save();ctx.font='600 '+size+'px sans-serif';const w=ctx.measureText(text).width;ctx.restore()
-   const pos=[Math.max(0,Math.min(pageW-w,px-w/2)),Math.max(0,Math.min(pageH-size*1.2,py-size*.6))]
+   const pos=[Math.max(0,Math.min(pageW-w,px-w/2)),Math.max(offsetY,Math.min(offsetY+pageH-size*1.2,py-size*.6))]
    const item={kind:'Text',text,size,color:mark.value,width:1,points:[pos]}
    commitInk([...state().items,item],item)
    return
@@ -3807,7 +3938,7 @@ function completeStroke(line){
   ctx.font='600 '+size+'px sans-serif'
   const w=ctx.measureText(text).width
   if(w>pageW){message.textContent='Too long for the page. Select a shorter line.';return}
-  const pos=[Math.max(0,Math.min(area.x,pageW-w)),Math.max(0,Math.min(area.y,pageH-size*1.2))]
+  const pos=[Math.max(0,Math.min(area.x,pageW-w)),Math.max(0,Math.min(white?Infinity:pageH-size*1.2,area.y))]
   const item={kind:'Text',text,size,width:1,color:original[0].color,points:[pos]}
   const keep=initial.filter(s=>!original.includes(s))
   commitInk([...keep,item]);modal.close();selectGroup([item]);status.textContent='Converted · Undo restores ink'
@@ -3889,7 +4020,7 @@ function readBlocks(strokes,numbers){
 
 function commitInk(items,added){
  selectText(null)
- if(white&&room.classList.contains('compact'))save('extent:'+key(),[pageW,pageH])
+ if(white)rememberBoard()
  const s=state();s.undo.push(s.items);if(s.undo.length>50)s.undo.shift()
  s.redo=[];s.items=items;storeInk(added)
 }
@@ -3935,7 +4066,7 @@ $('#tableForm').onsubmit=e=>{
  const w=pageW*$('#tableW').value/100,h=pageH*$('#tableH').value/100
  const rect=ink.getBoundingClientRect(),area=stage.getBoundingClientRect()
  const x=Math.max(0,Math.min(pageW-w,oldTable?.points[0][0]??((area.left+area.width/2-rect.left)*pageW/rect.width-w/2)))
- const y=Math.max(0,Math.min(pageH-h,oldTable?.points[0][1]??((area.top+area.height/2-rect.top)*pageH/rect.height-h/2)))
+ const y=Math.max(0,Math.min(white?Infinity:pageH-h,oldTable?.points[0][1]??(offsetY+(area.top+area.height/2-rect.top)*pageH/rect.height-h/2)))
  const data={}
  for(const [k,text] of Object.entries(draftCells)){
   const [i,j]=k.split(',').map(Number)
@@ -3982,16 +4113,26 @@ function paint(ctx,a,hit=false){
  if(!hit&&a.kind!=='Text')ctx.stroke()
  if(!hit)ctx.restore()
 }
-function renderInk(canvas,items,w,h){
+const verticalCache=new WeakMap()
+function renderInk(canvas,items,w,h,top=0){
  const ctx=canvas.getContext('2d')
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,canvas.width,canvas.height)
  ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
- for(const item of items)paint(ctx,item)
+ ctx.translate(0,-top)
+ for(const item of items){
+  if(canvas===ink&&white){
+   let range=verticalCache.get(item)
+   if(!range){range=bounds([item]);verticalCache.set(item,range)}
+   const margin=20+item.width*4
+   if(range.b<top-margin||range.y>top+h+margin)continue
+  }
+  paint(ctx,item)
+ }
 }
 function repaint(){
  if(!ready)return
  const s=state(),items=active?.remaining||s.items
- renderInk(ink,active?.line?[...items,active.line]:items,pageW,pageH)
+ renderInk(ink,active?.line?[...items,active.line]:items,pageW,pageH,offsetY)
  updateHistory(s)
 }
 function updateHistory(s){
@@ -4037,7 +4178,7 @@ function erase(pt){
  if(active.remaining.length!==before)repaint()
 }
 function point(e,b=ink.getBoundingClientRect()){
- return [Math.round((e.clientX-b.left)*pageW/b.width*10)/10,Math.round((e.clientY-b.top)*pageH/b.height*10)/10]
+ return [Math.round((e.clientX-b.left)*pageW/b.width*10)/10,Math.round((offsetY+(e.clientY-b.top)*pageH/b.height)*10)/10]
 }
 function line(pt){return {kind:tool,color:color.value,width:+width.value,size:+font.value,points:[pt]}}
 let chosenText=null,editingText=null
@@ -4060,7 +4201,7 @@ function bounds(items){
 }
 function outline({x,y,r,b}){
  frame.hidden=false
- frame.style.cssText='left:'+100*x/pageW+'%;top:'+100*y/pageH+'%;width:'+100*Math.max(1,r-x)/pageW+'%;height:'+100*Math.max(1,b-y)/pageH+'%'
+ frame.style.cssText='left:'+100*x/pageW+'%;top:'+100*(y-offsetY)/pageH+'%;width:'+100*Math.max(1,r-x)/pageW+'%;height:'+100*Math.max(1,b-y)/pageH+'%'
 }
 function selectText(item){selectGroup(item?[item]:[])}
 function selectGroup(items){
@@ -4079,7 +4220,7 @@ function selectGroup(items){
 }
 function shiftItems(items,dx,dy){
  const {x,y,r,b}=bounds(items)
- dx=Math.max(-x,Math.min(pageW-r,dx));dy=Math.max(-y,Math.min(pageH-b,dy))
+ dx=Math.max(-x,Math.min(pageW-r,dx));dy=Math.max(-y,white?dy:Math.min(pageH-b,dy))
  return items.map(item=>({...item,points:item.points.map(([u,v])=>[u+dx,v+dy])}))
 }
 function replaceGroup(original,next){
@@ -4185,7 +4326,7 @@ function openCell(item,n){
  cellEdit={item,n,k}
  cellField.value=item.cells[k]||''
  cellField.setAttribute('aria-label','Edit row '+(i+1)+' column '+(j+1))
- cellField.style.cssText='left:'+100*(x+j*cw)/pageW+'%;top:'+100*(y+i*ch)/pageH+'%;width:'+100*cw/pageW+'%;height:'+100*ch/pageH+'%;font-size:'+Math.max(12,Math.min(32,Math.min(ch*.58,item.size)*ink.clientHeight/pageH))+'px'
+ cellField.style.cssText='left:'+100*(x+j*cw)/pageW+'%;top:'+100*(y+i*ch-offsetY)/pageH+'%;width:'+100*cw/pageW+'%;height:'+100*ch/pageH+'%;font-size:'+Math.max(12,Math.min(32,Math.min(ch*.58,item.size)*ink.clientHeight/pageH))+'px'
  cellField.hidden=false
  cellField.focus({preventScroll:true});cellField.select()
  cellField.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -4245,7 +4386,7 @@ function beginPreview(a){
  live.width=Math.max(1,Math.ceil(w*ratio));live.height=Math.max(1,Math.ceil(h*ratio))
  live.style.opacity=a.kind==='Marker'?'.35':'1'
  live.style.display='block'
- brush.setTransform(live.width/pageW,0,0,live.height/pageH,0,0)
+ brush.setTransform(live.width/pageW,0,0,live.height/pageH,0,0);brush.translate(0,-offsetY)
  brush.strokeStyle=a.color
  brush.lineCap=brush.lineJoin='round'
  brush.lineWidth=a.width*(a.kind==='Marker'?6:1)
@@ -4273,7 +4414,7 @@ function previewMove(e,pt){
    stroke.frame=requestAnimationFrame(()=>{
     if(active!==stroke)return
     stroke.frame=0
-    brush.clearRect(0,0,pageW,pageH)
+    brush.clearRect(0,offsetY,pageW,pageH)
     paint(brush,a)
    })
   }
@@ -4285,6 +4426,7 @@ function endPreview(){
 
 ink.onpointerdown=e=>{
  if(!ready||active||e.button!==0)return
+ if(white)scrollBoard()
  e.preventDefault();finishCell();finishText()
  const pt=point(e)
  if(tool==='Laser'){laser(e);return}
@@ -4358,28 +4500,37 @@ async function display(reset=false){
  placeMode(false)
  const id=++rev
  endPreview();active=null;ready=false;spot.hidden=true
- $('#lessonPrev').disabled=num===0;$('#lessonNext').disabled=num===source.pdf.numPages-1
- $('#lessonNumber').value=num+1;$('#lessonNumber').max=source.pdf.numPages
- $('#lessonTotal').textContent='/ '+source.pdf.numPages
+ room.classList.toggle('boardMode',white)
+ const current=navIndex(),total=navLength()
+ $('#lessonPrev').disabled=current===0;$('#lessonNext').disabled=!white&&current===total-1
+ $('#lessonNext').title=white&&current===total-1?'Create another board page':'Next page'
+ $('#lessonNumber').value=current+1;$('#lessonNumber').max=total+(white?1:0)
+ $('#lessonTotal').textContent='/ '+total
+ $('#whiteboard').textContent=white?(source?'Back to PDF':'Close board'):'Whiteboard'
+ $('#shareLesson').textContent=white?'Save board':'Save PDF'
  optionsButton.textContent=(white?'Pens & paper':'Pen settings')+' ▾'
  $('#paperOptions').hidden=!white
  $('#whiteboard').setAttribute('aria-pressed',white)
- $('#fitLesson').textContent=wide?'Fit page':'Fit width'
- $('#classTitle').textContent=source.title
+ $('#fitLesson').textContent=white?'Fit board':wide?'Fit page':'Fit width'
+ $('#classTitle').textContent=white?'Whiteboard '+(boardNo+1):source.title
+ if(white){viewBoard();return}
+ wrap.style.height=''
+ board.style.height=''
+
  status.textContent='Loading…'
  try{
   const pg=await source.pdf.getPage(num+1)
   if(id!==rev)return
   const compact=room.classList.contains('compact')
   const view=pg.getViewport({scale:1})
-  let [w,h]=white?(read('extent:'+key())||[1200,675]):[view.width,view.height]
+  const [w,h]=[view.width,view.height]
   const areaW=stage.clientWidth-(compact?0:26),areaH=stage.clientHeight-(compact?0:20)
   const fit=Math.min(areaW/w,areaH/h)
   const scale=compact?fit:(wide?areaW/w:fit)*zoom
-  if(compact&&white){w=areaW/fit;h=areaH/fit}
+
   const density=Math.min(Math.max(1.5,devicePixelRatio)*scale,Math.sqrt(12000000/(w*h)))
   const temp=document.createElement('canvas');temp.width=Math.ceil(w*density);temp.height=Math.ceil(h*density)
-  if(!white)await pg.render({canvasContext:temp.getContext('2d'),viewport:pg.getViewport({scale:density})}).promise
+  await pg.render({canvasContext:temp.getContext('2d'),viewport:pg.getViewport({scale:density})}).promise
   if(id!==rev)return
   pageW=w;pageH=h
   board.style.width=w*scale+'px';board.style.height=h*scale+'px'
@@ -4387,24 +4538,25 @@ async function display(reset=false){
   base.getContext('2d').drawImage(temp,0,0)
   ready=true;paintBoard();repaint()
   if(reset)stage.scrollTo(0,0)
-  status.textContent=white?'Whiteboard · private':'PDF · '+Math.round(scale*100)+'%'
+  status.textContent='PDF · '+Math.round(scale*100)+'%'
  }catch(err){status.textContent=err.message}
 }
 function go(n){
- if(!Number.isInteger(n)||n<0||n>=source.pdf.numPages){$('#lessonNumber').value=num+1;return}
+ if(!Number.isInteger(n)||n<0||n>=navLength()+(white?1:0)){$('#lessonNumber').value=navIndex()+1;return}
+ if(white){openBoard(n);return}
  finishCell();finishText();num=n;display(true)
 }
-$('#lessonPrev').onclick=()=>go(num-1)
-$('#lessonNext').onclick=()=>go(num+1)
+$('#lessonPrev').onclick=()=>go(navIndex()-1)
+$('#lessonNext').onclick=()=>go(navIndex()+1)
 $('#lessonNumber').onchange=e=>go(Number(e.target.value)-1)
 $('#lessonNumber').onkeydown=e=>{if(e.key==='Enter')e.target.blur()}
-$('#whiteboard').onclick=()=>{white=!white;zoom=1;wide=false;display(true)}
-$('#fitLesson').onclick=()=>{wide=!wide;zoom=1;display(true)}
+$('#whiteboard').onclick=()=>white?returnToPDF():openBoard(boardNo)
+$('#fitLesson').onclick=()=>{wide=white?false:!wide;zoom=1;display(true)}
 $('#minusLesson').onclick=()=>{zoom=Math.max(.5,zoom/1.25);display()}
 $('#plusLesson').onclick=()=>{zoom=Math.min(5,zoom*1.25);display()}
 $('#undoLesson').onclick=()=>historyInk('undo','redo')
 $('#redoLesson').onclick=()=>historyInk('redo','undo')
-$('#clearLesson').onclick=()=>{if(confirm('Clear your marks on this page? You can undo this.'))commitInk([])}
+$('#clearLesson').onclick=()=>{if(confirm(white?'Clear this entire whiteboard page, including writing above and below? You can undo this.':'Clear your marks on this page? You can undo this.'))commitInk([])}
 function sideBar(id,label){
  const dock=document.createElement('div')
  dock.id=id;dock.className='dock';dock.setAttribute('role','group');dock.setAttribute('aria-label',label)
@@ -4477,12 +4629,14 @@ $('#lessonFile').onchange=async e=>{
 $('#leaveLesson').onclick=()=>room.close()
 room.onclose=()=>{
  finishCell()
+ if(white){rememberBoard();boardZoom=zoom}
+
  room.classList.remove("compact")
  toggleOptions(false)
- finishText();rev++;active=null
+ finishText();rev++;active=null;ready=false;white=false;offsetY=originY=0;room.classList.remove("boardMode")
  if(enteredFull&&document.fullscreenElement)document.exitFullscreen()
  enteredFull=false
- if(book===source&&num!==index)show(num)
+ if(source&&book===source&&num!==index)show(num)
 }
 const printBox=$('#printBox'),scope=$('#printScope'),sheets=$('#paperPrint'),msg=$('#printState'),rangeInput=$('#printRange')
 let printToken=0,printUrls=[]
@@ -4494,6 +4648,7 @@ function clearPrint(){
  $('#startPrint').disabled=false
 }
 function printOptions(){
+ if(room.open&&white){printBoard();return}
  if(!book?.pdf||printBox.open)return
  if(room.open){finishCell();finishText()}
  clearPrint()
@@ -4561,11 +4716,12 @@ $('#printForm').onsubmit=async e=>{
 
 window.addEventListener('keydown',e=>{
  if($('#inkReview').open||tableDlg.open||e.target===cellField)return
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&book?.pdf&&!$('#studio').open){
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='p'&&(book?.pdf||room.open&&white)&&!$('#studio').open){
   e.preventDefault();e.stopImmediatePropagation();printOptions();return
  }
  if(printBox.open)return
  if(!room.open)return
+ if(white&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.stopImmediatePropagation();$('#shareLesson').click();return}
  if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&e.key.toLowerCase()==='h'&&e.target!==field){
   e.preventDefault();if(!e.repeat)setCompact(!room.classList.contains('compact'));return
  }
@@ -4592,8 +4748,14 @@ window.addEventListener('keydown',e=>{
   const next=shiftItems(group,e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0,e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0)
   commitInk(replaceGroup(group,next));selectGroup(next);return
  }
- if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();go(num+1)}
- if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(num-1)}
+ if(white&&['PageUp','PageDown','Home'].includes(e.key)){
+  e.preventDefault()
+  if(e.key==='Home')$('#boardTop').click()
+  else stage.scrollBy(0,stage.clientHeight*.88*(e.key==='PageUp'?-1:1))
+  return
+ }
+ if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();go(navIndex()+1)}
+ if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();go(navIndex()-1)}
 
  if(group.length&&['Delete','Backspace','Enter'].includes(e.key)){
   e.preventDefault()
@@ -4626,7 +4788,63 @@ saveMarkedPDF=async doc=>{
   }
  return new Blob([await pdf.save()],{type:'application/pdf'})
 }
+// Export just this board. Ignore trailing space and entirely empty gaps.
+async function boardSheets(consume){
+ finishCell();finishText()
+ const items=state().items.slice(),w=pageW,h=w/Math.SQRT2
+ const sections=new Map()
+ for(const item of items){
+  const rect=bounds([item]),pad=item.kind==='Text'?0:item.width*3
+  for(let n=Math.max(0,Math.floor((rect.y-pad)/h));n<=Math.floor((rect.b+pad)/h);n++){
+   if(!sections.has(n))sections.set(n,[])
+   sections.get(n).push(item)
+  }
+ }
+ if(!sections.size)sections.set(0,[])
+ const c=document.createElement('canvas')
+ c.width=1800;c.height=Math.round(c.width*h/w)
+ const ctx=c.getContext('2d')
+ for(const n of [...sections.keys()].sort((a,b)=>a-b)){
+  drawPaper(c,w,h,n*h)
+  ctx.save();ctx.scale(c.width/w,c.height/h);ctx.translate(0,-n*h)
+  for(const item of sections.get(n))paint(ctx,item)
+  ctx.restore()
+  const blob=await new Promise(resolve=>c.toBlob(resolve))
+  await consume(blob)
+ }
+ c.width=c.height=0
+}
+async function saveBoard(){
+ const btn=$('#shareLesson'),name='Whiteboard '+(boardNo+1)+'.pdf'
+ btn.disabled=true
+ try{
+  const pdf=await PDFLib.PDFDocument.create()
+  await boardSheets(async blob=>{
+   const image=await pdf.embedPng(await blob.arrayBuffer())
+   pdf.addPage([842,595]).drawImage(image,{x:0,y:0,width:842,height:595})
+  })
+  const bytes=await pdf.save()
+  if(desktopIO){await desktopIO.save(name,bytes,'');return}
+  const link=document.createElement('a')
+  link.download=name;link.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}))
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  status.textContent='Board exported'
+ }catch(e){alert('Could not save the board. '+e.message)}
+ finally{btn.disabled=false}
+}
+async function printBoard(){
+ clearPrint()
+ try{
+  await boardSheets(async blob=>{
+   const img=new Image()
+   img.src=URL.createObjectURL(blob);printUrls.push(img.src);sheets.append(img)
+   await img.decode()
+  })
+  document.body.classList.add('printJob');window.print()
+ }catch(e){clearPrint();alert('Could not print the board. '+e.message)}
+}
 $('#shareLesson').onclick=async()=>{
+ if(white){await saveBoard();return}
  const btn=$('#shareLesson'),doc=source
  btn.disabled=true;btn.textContent='Saving…'
  try{
@@ -4640,7 +4858,7 @@ $('#shareLesson').onclick=async()=>{
   link.download=doc.title+' - lesson.pdf';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
   status.textContent='PDF marks exported'
  }catch(err){alert('Could not export this PDF. '+err.message)}
- finally{btn.disabled=false;btn.textContent='Save PDF'}
+ finally{btn.disabled=false;btn.textContent=white?'Save board':'Save PDF'}
 }
 })()
 </script><dialog id="pdfFind" aria-label="Find in PDF">

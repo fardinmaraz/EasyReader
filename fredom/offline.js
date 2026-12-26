@@ -1,5 +1,5 @@
 const prefix='fredom:'+self.registration.scope
-const cacheName=prefix+'1.7.0-web.1'
+const cacheName=prefix+'1.8.0-web.1'
 const files=['./','app.webmanifest','512.png','192.png','worker.min.js','tesseract.min.js','tesseract-core-lstm.wasm.js','eng.traineddata.gz','ben.traineddata.gz'].map(x=>new URL(x,self.registration.scope).href)
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
