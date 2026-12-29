@@ -181,7 +181,7 @@ body.focus.idleRead #readDock:not(:hover):not(:focus-within){opacity:0;pointer-e
 <label>Typeface<select id="face"><option value="Georgia,'Liberation Serif',serif">Classic</option><option value="serif">Book</option><option value="system-ui">Sans serif</option></select></label>
 <label>Line spacing<select id="spacing"><option>1.45</option><option selected>1.65</option><option>1.9</option></select></label>
 <label>Text width<select id="measure"><option value="560px">Narrow</option><option value="690px" selected>Standard</option><option value="790px">Wide</option></select></label>
-<small>Select text for English help or highlighting. Use ← and → to turn pages.</small></aside>
+<small>Select text to look up, save, highlight or copy it. Use ← and → to turn pages.</small></aside>
 <input hidden type="file" id="file" multiple accept=".zip,.pdf,application/pdf,.epub,application/epub+zip">
 <style>
 #tools{position:fixed;z-index:4;background:var(--paper);border-radius:10px;box-shadow:0 4px 20px #0003}
@@ -194,7 +194,7 @@ dialog h2{font:24px Georgia;margin:0 0 14px;color:var(--green)}
 dialog small{margin:12px 0}
 #quote button{font:inherit;border:none;padding:1px;color:var(--green);text-decoration:underline dotted} #phrases button{margin:3px} #simple{margin:12px 0}
 </style>
-<div hidden id="tools"><button id="meaning" class="primary">Meaning</button><button id="keep">Save</button><button id="highlight">Highlight</button><div id="palette" role="group" aria-label="Highlight colors"></div></div>
+<div hidden id="tools"><button id="meaning" class="primary">Meaning</button><button id="keep">Save</button><button id="highlight">Highlight</button><button id="copyReading">Copy</button><div id="palette" role="group" aria-label="Highlight colors"></div></div>
 <dialog aria-labelledby="heading"><button style="float:right" id="close">Done</button>
 <h2 id="heading">English practice</h2>
 <p id="quote"></p>
@@ -244,6 +244,8 @@ dialog small{margin:12px 0}
 #tools #palette button{padding:0;width:34px;height:34px;border-radius:50%;color:#28221c;background:var(--tint);font-weight:bold;border:3px solid var(--paper)}
 #palette button:hover,#palette button[aria-pressed=true]{outline:1px solid var(--mute)}
 #tools #highlight{background:var(--chosen)}
+#tools{max-width:calc(100vw - 12px)}
+@media(max-width:350px){#tools>button{font-size:13px;padding:10px 6px}}
 </style>
 
 <main tabindex="0">
@@ -1299,6 +1301,34 @@ document.addEventListener('selectionchange',()=>{
  action.style.top=Math.max(5,Math.min(innerHeight-action.offsetHeight-5,rect.top>action.offsetHeight+10?rect.top-action.offsetHeight-8:rect.bottom+8))+'px'
 })
 action.onmousedown=e=>e.preventDefault()
+async function copyReadingText(){
+ const text=selected
+ if(!text)return
+ let copied=false
+ try{
+  if(navigator.clipboard?.writeText){
+   await navigator.clipboard.writeText(text)
+   copied=true
+  }
+ }catch{}
+ if(!copied){
+  // Use the existing reader selection without changing focus or the notebook.
+  const plain=e=>{
+   if(!e.clipboardData)return
+   e.clipboardData.setData('text/plain',text)
+   e.preventDefault()
+  }
+  document.addEventListener('copy',plain)
+  try{copied=document.execCommand('copy')}catch{}
+  finally{document.removeEventListener('copy',plain)}
+ }
+ const notice=$('#notice')
+ notice.textContent=copied?'Copied':'Use Ctrl+C, ⌘C or your device’s Copy menu.'
+ notice.hidden=false
+ clearTimeout(noticeTimer)
+ noticeTimer=setTimeout(()=>notice.hidden=true,copied?1600:4200)
+}
+$('#copyReading').onclick=copyReadingText
 const colors={Yellow:'#ffe185',Peach:'#ffb783',Pink:'#ffaecb',Lavender:'#cbb8ff',Blue:'#9dd4ff',Lime:'#cbec85'}
 let chosen=read('highlightColor')
 function chooseColor(name){
