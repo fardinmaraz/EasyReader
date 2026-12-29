@@ -4123,8 +4123,13 @@ function viewBoard(){
  board.style.height=height+'px'
  pageH=height/boardScale
  const density=Math.min(Math.max(1.25,devicePixelRatio)*boardScale,Math.sqrt(8500000/(pageW*pageH)))
- base.width=ink.width=Math.ceil(pageW*density)
- base.height=ink.height=Math.ceil(pageH*density)
+ base.width=Math.ceil(pageW*density)
+ base.height=Math.ceil(pageH*density)
+ // Supersample ink independently of the paper. Bound memory on large, zoomed boards.
+ const detail=Math.min(Math.max(2,devicePixelRatio||1)*boardScale,
+  Math.sqrt(12000000/(pageW*pageH)),16384/pageW,16384/pageH)
+ ink.width=Math.ceil(pageW*detail)
+ ink.height=Math.ceil(pageH*detail)
  positionBoard(top,left)
  ready=true;paintBoard();repaint()
  status.textContent='Scroll for more space'
@@ -4639,6 +4644,23 @@ function drawTable(ctx,a,x,y,w,h){
  }
 }
 
+// Round short joins without moving endpoints or rounding deliberate angles.
+// Limit the bend on sparse samples so ink stays within the eraser tolerance.
+function freehandPath(ctx,points){
+ if(points.length===1){ctx.lineTo(points[0][0]+.01,points[0][1]);return}
+ for(let i=1;i<points.length-1;i++){
+  const [x,y]=points[i], [px,py]=points[i-1], [nx,ny]=points[i+1]
+  const ax=x-px,ay=y-py,bx=nx-x,by=ny-y
+  const before=Math.hypot(ax,ay),after=Math.hypot(bx,by)
+  if(!before||!after||Math.min(before,after)>3&&ax*bx+ay*by<.35*before*after){
+   ctx.lineTo(x,y);continue
+  }
+  const start=Math.min(.5,9/before),end=Math.min(.5,9/after)
+  if(i===1||start<.5)ctx.lineTo(x-start*ax,y-start*ay)
+  ctx.quadraticCurveTo(x,y,x+end*bx,y+end*by)
+ }
+ ctx.lineTo(...points.at(-1))
+}
 function paint(ctx,a,hit=false){
  const [[x,y]]=a.points,[u,v]=a.points.at(-1),dx=u-x,dy=v-y
  ctx.save();ctx.strokeStyle=ctx.fillStyle=a.color;ctx.lineCap=ctx.lineJoin='round'
@@ -4657,7 +4679,8 @@ function paint(ctx,a,hit=false){
   ctx.lineTo(u,v)
   const angle=Math.atan2(dy,dx),length=Math.min(Math.hypot(dx,dy)*.45,10+a.width*2)
   for(const sign of [-.5,.5]){ctx.moveTo(u,v);ctx.lineTo(u-length*Math.cos(angle+sign),v-length*Math.sin(angle+sign))}
- }else{ctx.lineTo(x+.01,y);for(const pt of a.points)ctx.lineTo(...pt)}
+ }else if(a.kind==='Pen'||a.kind==='Marker')freehandPath(ctx,a.points)
+ else{ctx.lineTo(x+.01,y);for(const pt of a.points)ctx.lineTo(...pt)}
  if(!hit&&a.kind!=='Text')ctx.stroke()
  if(!hit)ctx.restore()
 }
@@ -4929,44 +4952,45 @@ live.style.cssText='pointer-events:none;display:none;will-change:transform'
 ink.after(live)
 const brush=live.getContext('2d')
 function beginPreview(a){
- const w=ink.clientWidth,h=ink.clientHeight
- const ratio=Math.min(Math.max(1,devicePixelRatio),Math.sqrt(3500000/(w*h)))
- live.width=Math.max(1,Math.ceil(w*ratio));live.height=Math.max(1,Math.ceil(h*ratio))
- live.style.opacity=a.kind==='Marker'?'.35':'1'
+ // Reuse the preview buffer and the same coordinate transform as the finished stroke.
+ if(live.width!==ink.width||live.height!==ink.height){
+  live.width=ink.width;live.height=ink.height
+ }else{
+  brush.resetTransform();brush.clearRect(0,0,live.width,live.height)
+ }
  live.style.display='block'
  brush.setTransform(live.width/pageW,0,0,live.height/pageH,0,0);brush.translate(0,-offsetY)
- brush.strokeStyle=a.color
- brush.lineCap=brush.lineJoin='round'
- brush.lineWidth=a.width*(a.kind==='Marker'?6:1)
  const [x,y]=a.points[0]
- brush.beginPath();brush.moveTo(x,y);brush.lineTo(x+.01,y);brush.stroke()
+ active.previewBounds={left:x,right:x,top:y,bottom:y}
+ paint(brush,a)
 }
 function previewMove(e,pt){
- const a=active.line
- if(a.kind==='Pen'||a.kind==='Marker'){
-  const points=a.points
-  let last=points.at(-1)
-  brush.beginPath();brush.moveTo(...last)
-  function add(p){
-   if(last[0]===p[0]&&last[1]===p[1])return
-   points.push(p);brush.lineTo(...p);last=p
-  }
-  const samples=e.getCoalescedEvents?.()
-  if(samples?.length){const rect=ink.getBoundingClientRect();for(const sample of samples)add(point(sample,rect))}
-  add(pt)
-  brush.stroke()
- }else{
-  a.points[1]=pt
-  if(!active.frame){
-   const stroke=active
-   stroke.frame=requestAnimationFrame(()=>{
-    if(active!==stroke)return
-    stroke.frame=0
-    brush.clearRect(0,offsetY,pageW,pageH)
-    paint(brush,a)
-   })
-  }
+ const stroke=active,a=stroke.line,rect=stroke.previewBounds
+ const free=a.kind==='Pen'||a.kind==='Marker'
+ function add(p){
+  const last=a.points.at(-1)
+  if(last[0]===p[0]&&last[1]===p[1])return
+  if(free)a.points.push(p)
+  else a.points[1]=p
+  rect.left=Math.min(rect.left,p[0]);rect.right=Math.max(rect.right,p[0])
+  rect.top=Math.min(rect.top,p[1]);rect.bottom=Math.max(rect.bottom,p[1])
  }
+ const samples=free&&e.getCoalescedEvents?.()
+ if(samples?.length){
+  const bounds=ink.getBoundingClientRect()
+  for(const sample of samples)add(point(sample,bounds))
+ }
+ add(pt)
+ // Redraw just this gesture once per frame, without touching the paper or older ink.
+ if(!stroke.frame)stroke.frame=requestAnimationFrame(()=>{
+  if(active!==stroke)return
+  stroke.frame=0
+  if(free){
+   const pad=a.width*3+3*pageW/live.width
+   brush.clearRect(rect.left-pad,rect.top-pad,rect.right-rect.left+2*pad,rect.bottom-rect.top+2*pad)
+  }else brush.clearRect(0,offsetY,pageW,pageH)
+  paint(brush,a)
+ })
 }
 function endPreview(){
  live.style.display='none'
@@ -5358,7 +5382,7 @@ async function boardSheets(consume,id=key(),mime="image/png"){
  }
  if(!sections.size)sections.set(0,[])
  const c=document.createElement('canvas')
- c.width=1800;c.height=Math.round(c.width*h/w)
+ c.width=2400;c.height=Math.round(c.width*h/w)
  const ctx=c.getContext('2d')
  for(const n of [...sections.keys()].sort((a,b)=>a-b)){
   drawPaper(c,w,h,n*h,underlay)
