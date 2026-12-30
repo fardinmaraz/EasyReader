@@ -216,13 +216,43 @@ dialog small{margin:12px 0}
 @media(max-width:480px){#tools button{padding:10px}#journal{padding:14px}}
 </style>
 <div hidden id="notice" role="status"></div>
+<style>
+#vocabExport{width:min(455px,calc(100vw - 60px));font-size:14px;padding:20px}
+#vocabExport h2{margin-bottom:4px}
+#vocabExport p{margin:5px 0 12px;overflow-wrap:anywhere}
+#vocabExport label{display:block;margin:10px 0}
+#vocabExport input:not([type=checkbox]),#vocabExport select,#pasteRows{display:block;box-sizing:border-box;width:100%;background:var(--soft);color:inherit;border:1px solid var(--line);border-radius:8px;font:inherit;padding:10px;margin-top:4px}
+#vocabExport button{border:1px solid var(--line)}
+#vocabExport .primary{width:100%;justify-content:center}
+#vocabExport h3{font:600 16px system-ui;margin:16px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+#vocabExport a{color:var(--green);text-decoration:underline}
+#vocabExport [hidden]{display:none!important}
+#vocabExport #sheetMessage{margin:8px 0 0;color:var(--green)}
+#vocabExport #sheetMessage.problem{color:var(--ink);font-weight:600}
+</style>
+<dialog id="vocabExport" aria-labelledby="vocabHeading">
+<button id="endExport" style="float:right">Done</button>
+<h2 id="vocabHeading">Export vocabulary</h2>
+<p id="vocabSummary" aria-live="polite"></p>
+<label id="matchesOnly" hidden><input type="checkbox" id="onlyMatches"> Only entries matching my search</label>
+<label>Columns<select id="vocabColumns"><option value="all">Number, word, note, context, section and book</option><option value="notes">Saved text and my notes</option><option value="words">Saved text only</option></select></label>
+<label><input type="checkbox" id="columnNames" checked> Include column headings</label>
+<button id="vocabCSV" class="primary">Download CSV</button>
+<h3>Google Sheets</h3>
+<label>Link to an editable spreadsheet<input id="sheetLink" type="url" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"></label>
+<p>After the sheet opens, select an empty cell and paste with Ctrl+V or ⌘V. Each entry takes one row.</p>
+<button class="primary" id="toSheets">Copy &amp; open sheet</button>
+<p id="sheetMessage" role="status"></p>
+<textarea id="pasteRows" hidden rows="3" readonly aria-label="Rows to copy manually"></textarea>
+<a hidden id="openSheet" target="_blank" rel="noopener noreferrer">Open linked sheet ↗</a>
+</dialog>
 <dialog id="journal" aria-labelledby="journalTitle">
 <button id="finish" style="float:right">Done</button><h2 id="journalTitle">My notebook</h2>
 <select id="books" aria-label="Choose a book"></select>
 <input type="search" placeholder="Search saved text and notes" id="filter" aria-label="Search saved text and notes">
 <input hidden id="sourceFile" type="file" accept=".epub,.pdf"><small>Click an entry to read it in the book. Choose the original file if prompted.</small><div id="entries"></div>
 <small>Saved in this browser. Back up all books before moving fredom or clearing browser data.</small>
-<button id="backup">Back up all books</button> <button id="restore">Restore backup</button>
+<button id="exportBook" class="primary">Export CSV / Sheets</button> <button id="backup">Back up all books</button> <button id="restore">Restore backup</button>
 <input hidden type="file" accept=".json" id="backupFile">
 </dialog>
 <style>
@@ -1563,6 +1593,7 @@ function listBooks(preferred){
 }
 function review(){
  const shelf=library()?.find(b=>b.id===books.value)
+ $('#exportBook').hidden=!shelf?.items.length
  entries.replaceChildren()
  if(!shelf){entries.textContent='Select a word, phrase or sentence while reading and tap Save.';return}
  const query=normalized(filter.value)
@@ -1612,6 +1643,89 @@ $('#notebook').onclick=()=>{
 $('#finish').onclick=()=>journal.close()
 books.onchange=()=>{filter.value='';review()}
 filter.oninput=review
+// Read the active notebook again when exporting to include the latest edited note.
+;(()=>{
+ const dialog=$('#vocabExport'),link=$('#sheetLink'),jump=$('#openSheet')
+ const message=$('#sheetMessage'),manual=$('#pasteRows'),matches=$('#onlyMatches')
+ const csv=$('#vocabCSV'),sheets=$('#toSheets')
+ let current,subset
+ function reset(){
+  message.textContent='';jump.hidden=manual.hidden=true;manual.value=''
+  jump.removeAttribute('href')
+ }
+ function update(){
+  reset()
+  const n=(matches.checked?subset:current.items).length
+  $('#vocabSummary').textContent=current.title+' · '+n+(n===1?' entry':' entries')
+  sheets.disabled=csv.disabled=!n
+ }
+ $('#exportBook').onclick=()=>{
+  current=library()?.find(b=>b.id===books.value)
+  if(!current?.items.length)return
+  const term=normalized(filter.value)
+  subset=current.items.filter(item=>normalized(item.text+' '+item.note).includes(term))
+  $('#matchesOnly').hidden=!term
+  matches.checked=false
+  link.value=''
+  update();dialog.showModal()
+ }
+ $('#endExport').onclick=()=>dialog.close()
+ dialog.onclose=()=>{reset();link.value='';current=subset=null}
+ dialog.onchange=e=>{if(e.target!==link&&e.target!==manual)update()}
+ link.oninput=reset
+ function rows(){
+  const names=['Number','Saved text','My note','Context','Page or section','Book']
+  const columns={all:[0,1,2,3,4,5],notes:[1,2],words:[1]}[$('#vocabColumns').value]
+  const items=matches.checked?subset:current.items
+  const data=items.slice().sort((a,b)=>a.number-b.number).map(i=>[i.number,i.text,i.note,i.context,i.section,current.title])
+  if($('#columnNames').checked)data.unshift(names)
+  return data.map(row=>columns.map(k=>{
+   const text=String(row[k]??'').replace(/\0/g,'')
+   // Keep book text and personal notes from executing as spreadsheet formulas.
+   return /^[\s\u200B]*[=+@-]/u.test(text)?"'"+text:text
+  }))
+ }
+ csv.onclick=()=>{
+  const content=rows().map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\r\n')
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(new Blob(['\uFEFF',content,'\r\n'],{type:'text/csv;charset=utf-8'}))
+  a.download=(current.title.replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').slice(0,120)||'Book')+' - vocabulary.csv'
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ }
+ function sheetURL(input){
+  const u=new URL(input.trim())
+  const m=u.pathname.match(/^\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]+)(?:\/(?:edit|view|preview|copy)?)?\/?$/)
+  if(u.origin!=='https://docs.google.com'||!m||u.username||u.password)throw Error()
+  const gid=new URLSearchParams(u.hash.slice(1)).get('gid')??u.searchParams.get('gid')
+  if(gid!==null&&!/^\d+$/.test(gid))throw Error()
+  const out=new URL('https://docs.google.com/spreadsheets/d/'+m[1]+'/edit')
+  if(u.searchParams.has('resourcekey'))out.searchParams.set('resourcekey',u.searchParams.get('resourcekey'))
+  if(gid!==null)out.hash='gid='+gid
+  return out.href
+ }
+ sheets.onclick=async()=>{
+  reset()
+  message.classList.add('problem')
+  let url
+  try{url=sheetURL(link.value)}
+  catch{message.textContent='Paste a Google Sheets link from the address bar or Share menu.';link.focus();return}
+  // Clipboard columns use tabs. Remove inline breaks only for this paste format.
+  const text=rows().map(row=>row.map(v=>v.replace(/[\t\r\n]+/g,' ').replace(/^"/,"'\"")).join('\t')).join('\n')
+  jump.href=url
+  try{await navigator.clipboard.writeText(text)}
+  catch{
+   if(!dialog.open||jump.href!==url)return
+   manual.hidden=jump.hidden=false;manual.value=text;manual.focus();manual.select()
+   message.textContent='Copy the selected rows manually, then open the sheet and paste into an empty cell.'
+   return
+  }
+  if(!dialog.open||jump.href!==url)return
+  message.classList.remove('problem')
+  message.textContent='Rows copied. Paste into an empty cell. If the sheet didn’t open, use the link below.'
+  jump.hidden=false;jump.click()
+ }
+})()
+
 $('#backup').onclick=()=>{
  const data=library()
  if(!data?.length){alert('Save a selection first.');return}
