@@ -221,7 +221,7 @@ dialog small{margin:12px 0}
 #vocabExport h2{margin-bottom:4px}
 #vocabExport p{margin:5px 0 12px;overflow-wrap:anywhere}
 #vocabExport label{display:block;margin:10px 0}
-#vocabExport input:not([type=checkbox]),#vocabExport select,#pasteRows{display:block;box-sizing:border-box;width:100%;background:var(--soft);color:inherit;border:1px solid var(--line);border-radius:8px;font:inherit;padding:10px;margin-top:4px}
+#vocabExport input:not([type=checkbox]),#vocabExport select,#pasteRows{display:block;box-sizing:border-box;max-width:none;width:100%;background:var(--soft);color:inherit;border:1px solid var(--line);border-radius:8px;font:inherit;padding:10px;margin-top:4px}
 #vocabExport button{border:1px solid var(--line)}
 #vocabExport .primary{width:100%;justify-content:center}
 #vocabExport h3{font:600 16px system-ui;margin:16px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
@@ -235,7 +235,8 @@ dialog small{margin:12px 0}
 <h2 id="vocabHeading">Export vocabulary</h2>
 <p id="vocabSummary" aria-live="polite"></p>
 <label id="matchesOnly" hidden><input type="checkbox" id="onlyMatches"> Only entries matching my search</label>
-<label>Columns<select id="vocabColumns"><option value="all">Number, word, note, context, section and book</option><option value="notes">Saved text and my notes</option><option value="words">Saved text only</option></select></label>
+<label>Columns<select id="vocabColumns"><option value="all">All six columns</option><option value="notes">Saved text and my notes</option><option value="words">Saved text only</option></select></label>
+<small id="columnInfo">Number, saved text, note, context, page or section, and book title</small>
 <label><input type="checkbox" id="columnNames" checked> Include column headings</label>
 <button id="vocabCSV" class="primary">Download CSV</button>
 <h3>Google Sheets</h3>
@@ -1654,6 +1655,7 @@ filter.oninput=review
   jump.removeAttribute('href')
  }
  function update(){
+  $('#columnInfo').hidden=$('#vocabColumns').value!=='all'
   reset()
   const n=(matches.checked?subset:current.items).length
   $('#vocabSummary').textContent=current.title+' · '+n+(n===1?' entry':' entries')
